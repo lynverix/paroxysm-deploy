@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: paroxysm
+    runtime: static
+    buildCommand: echo "no build step"
+    staticPublishPath: .
+    autoDeployTrigger: "off"
