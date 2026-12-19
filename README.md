@@ -38,6 +38,19 @@ Render builds straight from this repo using `render.yaml` and makes a free stati
 4. Set the build command to `exit 0` and the build output directory to `/`.
 5. Click **Save and Deploy**. Your site will be at `something.pages.dev`.
 
+## Cloudflare Pages with bot protection
+
+This puts [abhi](https://github.com/x8rr/abhi) in front of your link. Web filters, crawlers and scripts that visit it only get a blank "checking" page, so there's nothing for them to read and sort into a "proxy" category. Real visitors wait about half a second the first time and then aren't checked again for 6 hours. It's set up from your computer instead of Cloudflare's website.
+
+1. Install [Node](https://nodejs.org) 20 or newer, then in a terminal run `npx wrangler login` and sign in to Cloudflare.
+2. In your copy of this repo, go into `cloudflare-abhi` and run `npm install --allow-git=root` (abhi is installed straight from GitHub, pinned to one version, and newer npm versions ask for that flag).
+3. Pick a project name and put it in `name` in `cloudflare-abhi/wrangler.toml`. Then run `npx wrangler pages project create <your name> --production-branch main`.
+4. Run `npx wrangler pages secret put ABHI_SECRET --project-name <your name>` and paste any random text of 16 characters or more. Don't share it.
+5. Run `npm run deploy`. Your site will be at `<your name>.pages.dev`.
+6. For your own domain: in the Cloudflare dashboard open **Workers & Pages**, click your project, then **Custom domains** > **Set up a custom domain**. The domain has to be on Cloudflare first.
+
+When the launcher changes, update this repo and run `npm run deploy` again. A headless or automated browser gets blocked here, so test it in your normal browser.
+
 ## Anywhere else
 
 Any host that can serve a static website over HTTPS works. Download [`index.html`](index.html) and upload it as your site's main page. Nothing else is needed: no server code, no build step, no settings.
