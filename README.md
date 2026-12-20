@@ -40,12 +40,17 @@ Render builds straight from this repo using `render.yaml` and makes a free stati
 
 ## Cloudflare Pages with a decoy page
 
-This build serves a plain decoy site ("StudyDesk", a study-notes page) with the launcher's code obfuscated, so a filter or crawler that reads the page only sees a harmless study site. Real visitors press **Ctrl+Shift+Y** to open paroxysm over the decoy. It also builds `single.svg`, an about:blank version that moves paroxysm into a tab with no address of its own and sends the original tab to Google Classroom. The decoy-and-cloak idea follows [zaka13alt](https://github.com/zaka13alt)'s approach; there's no proof-of-work, so nothing here trips ad blockers or anti-miner filters.
+This build follows [zaka13alt](https://github.com/zaka13alt)'s approach (no proof-of-work, so nothing here trips ad blockers or anti-miner filters):
+
+- **Decoy entry.** `/` is a plain study-notes site ("StudyDesk") with the launcher's code obfuscated. Real browsers are sent on to `/s` (the launcher, `noindex`) automatically; anything that doesn't run JavaScript just keeps seeing the notes site.
+- **Edge IP gate** (`functions/_middleware.js`). Datacenter, hosting and VPN IPs — where crawlers, scanners and filter classifiers live — only ever get the decoy (`decoy.html`); real residential and school IPs get the launcher. This is zaka's server-side IP gate, run at the Cloudflare edge instead of on a VPS. Tune the ASN list / org regex in the middleware. Note it can false-positive a visitor on a VPN or a school that egresses through a cloud IP.
+- **Hold switch** (`ping.json`). `{"h":1}` keeps every visitor on the decoy (safe mode) without a rebuild; `{"h":0}` lets them through.
+- **`single.svg`**, an about:blank version that moves the launcher into a tab with no address of its own and sends the original tab to Google Classroom.
 
 1. Install [Node](https://nodejs.org) 20 or newer, then in a terminal run `npx wrangler login` and sign in to Cloudflare.
 2. Put a project name in `name` in `cloudflare/wrangler.toml`, then run `npx wrangler pages project create <your name> --production-branch main`.
 3. In your copy of this repo, go into `cloudflare` and run `npm install`.
-4. Run `npm run deploy`. Your site will be at `<your name>.pages.dev` (the decoy at `/`, the about:blank version at `/single.svg`).
+4. Run `npm run deploy`. Your site will be at `<your name>.pages.dev` (the decoy at `/`, the launcher at `/s`, the about:blank version at `/single.svg`). The IP gate only has real ASN data in production, not in local `wrangler pages dev`.
 5. For your own domain: in the Cloudflare dashboard open **Workers & Pages**, click your project, then **Custom domains** > **Set up a custom domain**. The domain has to be on Cloudflare first.
 
 When the launcher changes, update this repo and run `npm run deploy` again.

@@ -42,6 +42,20 @@ const sHtml = buildPage("s.html");
 buildPage("index.html");
 fs.copyFileSync("../ping.json", "public/ping.json");
 
+// decoy.html: the notes site with no redirect, served by the ip gate to datacenter/bot ips so they
+// never reach the launcher. same markup as index.html, just the consent handler instead of the gate.
+const consentOnly = obf(
+    "(function(){var g=function(){try{localStorage.setItem('cookie-consent','1')}catch(e){}" +
+    "document.documentElement.setAttribute('data-cc','done')};" +
+    "try{if(localStorage.getItem('cookie-consent')!=='1')document.documentElement.setAttribute('data-cc','show')}" +
+    "catch(e){document.documentElement.setAttribute('data-cc','show')}" +
+    "var a=document.getElementById('cc-accept'),c=document.getElementById('cc-custom');" +
+    "a&&a.addEventListener('click',g);c&&c.addEventListener('click',g)})();"
+);
+const idxSrc = fs.readFileSync("../index.html", "utf8");
+const im = idxSrc.match(/<script>([\s\S]*?)<\/script>/);
+fs.writeFileSync("public/decoy.html", idxSrc.replace(im[0], "<script>" + consentOnly + "</script>"));
+
 // single.svg carries the launcher and moves it into an about:blank tab
 const opener = obf(
     "(function(){var html=document.getElementById('payload').textContent;" +
