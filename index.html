@@ -42,31 +42,16 @@
         .foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:24px 0;color:#8692a5;font-size:13px}
         @media (max-width:640px){nav{display:none}.hero h1{font-size:32px}}
 
-        /* paroxysm reveal overlay, hidden until triggered */
-        #vw{position:fixed;inset:0;z-index:2147483647;display:none;
-            --accent:#ae72df;
-            --bg:color-mix(in srgb,var(--accent) 4.5%,#000);
-            --surface:color-mix(in srgb,var(--accent) 12%,#000);
-            --text:color-mix(in srgb,var(--accent) 8%,#f4f4f5);
-            --text-2:color-mix(in srgb,var(--accent) 10%,#a1a1aa);
-            background:var(--bg);color:var(--text);
-            font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-        #vw.on{display:block}
-        .load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .3s ease}
-        .load.gone{opacity:0;pointer-events:none}
-        .mark{font-size:34px;font-weight:600;letter-spacing:-.02em}
-        .logo{width:240px;height:auto;display:none}
-        .logo.on{display:block}
-        .logo.on + .mark{display:none}
-        .status{color:var(--text-2);min-height:21px;text-align:center;max-width:420px;padding:0 24px}
-        .track{width:240px;height:6px;border-radius:999px;background:var(--surface);overflow:hidden}
-        .track.off{visibility:hidden}
-        .fill{width:0;height:100%;border-radius:999px;background:var(--accent);transition:width .2s ease}
-        .btn{display:none;height:32px;padding:0 16px;border:0;border-radius:999px;background:var(--accent);color:#000;font:inherit;font-weight:500;cursor:pointer}
-        .btn.on{display:inline-block}
-        .app{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;background:var(--bg)}
-        .app.on{visibility:visible}
-        @media (prefers-reduced-motion:reduce){.load,.fill{transition:none}}
+        /* cookie-consent banner */
+        #cc{position:fixed;inset:0;z-index:2147483646;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.45);padding:20px}
+        html[data-cc="show"] #cc{display:flex}
+        #cc .cc-card{background:#fff;color:#1f2733;max-width:440px;width:100%;border-radius:16px;border-top:4px solid #2f6fe0;box-shadow:0 20px 60px rgba(0,0,0,.25);padding:26px}
+        #cc h2{margin:0 0 10px;font-size:20px;font-weight:700}
+        #cc p{margin:0 0 20px;font-size:14px;line-height:1.5;color:#5a6577}
+        #cc .cc-row{display:flex;gap:12px}
+        #cc button{flex:1;padding:11px 10px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;border:1px solid #2f6fe0}
+        #cc .cc-accept{background:#2f6fe0;color:#fff}
+        #cc .cc-custom{background:#fff;color:#2f6fe0}
     </style>
 </head>
 <body>
@@ -126,155 +111,44 @@
     </div>
 </footer>
 
-<div id="vw">
-    <div class="load" id="load">
-        <img class="logo" id="logo" alt="paroxysm">
-        <div class="mark">paroxysm</div>
-        <div class="status" id="status"></div>
-        <div class="track off" id="track"><div class="fill" id="fill"></div></div>
-        <button class="btn" id="btn" type="button"></button>
+<div id="cc"><div class="cc-card">
+    <h2>We value your privacy</h2>
+    <p>StudyDesk uses cookies to remember your preferences and keep the site working. You can accept all or choose which to allow.</p>
+    <div class="cc-row">
+        <button class="cc-custom" id="cc-custom" type="button">Customize</button>
+        <button class="cc-accept" id="cc-accept" type="button">Accept all</button>
     </div>
-</div>
+</div></div>
 
 <script>
-// paroxysm decoy launcher: shows a plain notes site, then (like zaka) slides the proxy in over it
-// automatically; anything that doesn't run js just keeps seeing the notes site
+// decoy entry (like zaka): a plain notes site that quietly sends real browsers on to the launcher.
+// anything that doesn't run js just keeps seeing the notes site; {"h":1} from the ping holds everyone here.
 (() => {
-    // real browsers enter after this delay; a ping returning {"h":1} holds everyone on the decoy (safe mode)
-    const ENTER_DELAY = 1600;
-    const HOLD = "ping.json";
+    const ENTER = "s.html";
+    const DELAY = 1600;
+    const HOLD_URLS = [location.origin + "/ping.json"]; // add mirror hosts here for resilience
 
-    const HOMES = [
-        "https://cdn.jsdelivr.net/gh/lynverix/paroxysm@main/",
-        "https://fastly.jsdelivr.net/gh/lynverix/paroxysm@main/",
-        "https://gcore.jsdelivr.net/gh/lynverix/paroxysm@main/",
-        "https://testingcf.jsdelivr.net/gh/lynverix/paroxysm@main/",
-        "https://quantil.jsdelivr.net/gh/lynverix/paroxysm@main/",
-        "https://originfastly.jsdelivr.net/gh/lynverix/paroxysm@main/"
-    ];
-    const ALLOW = "fullscreen; autoplay; clipboard-read; clipboard-write; microphone; camera; display-capture; encrypted-media; picture-in-picture; gamepad; screen-wake-lock";
-    const SAVED = "paroxysm:home";
-    const unreachable = "Couldn't reach a paroxysm server. Check your connection and try again.";
-    const $ = id => document.getElementById(id);
-    // apps script runs this page in google's sandbox frame where google owns the tab
-    const framed = window.parent !== window;
-    const show = text => { $("status").textContent = text; };
-    const setIcon = href => {
-        document.querySelectorAll("link[rel~=icon]").forEach(l => l.remove());
-        const link = document.createElement("link");
-        link.rel = "icon";
-        link.href = href;
-        document.head.append(link);
-    };
-    // once revealed the tab becomes google classroom then remembers how paroxysm last looked
-    const TAB = "paroxysm:tab";
-    let look = {};
-    try { look = JSON.parse(localStorage.getItem(TAB)) || {}; } catch {}
-    const remember = (key, value) => { look[key] = value; try { localStorage.setItem(TAB, JSON.stringify(look)); } catch {} };
-    const bar = f => { $("track").classList.remove("off"); $("fill").style.width = Math.round(Math.min(1, f) * 100) + "%"; };
-    const button = (label, fn) => { const b = $("btn"); b.textContent = label; b.onclick = fn; b.classList.add("on"); };
-    const fail = (text, label = "Try again", fn = () => location.reload()) => {
-        show(text);
-        $("track").classList.add("off");
-        button(label, fn);
-    };
+    let done = false;
+    const enter = () => { if (done) return; done = true; clearTimeout(window.__g); location.replace(ENTER); };
+    const hold = () => { done = true; try { clearTimeout(window.__g); } catch {} };
+    // default: go to the launcher after a moment; the ping can hold or enter sooner
+    window.__g = setTimeout(() => { if (!done) { done = true; location.href = ENTER; } }, DELAY);
+    (function check(i) {
+        if (i >= HOLD_URLS.length) return;
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 4000);
+        fetch(HOLD_URLS[i], { cache: "no-store", credentials: "omit", signal: ctl.signal })
+            .then(r => r.ok ? r.json() : null)
+            .then(x => { clearTimeout(t); if (x) (x.h ? hold() : enter()); else check(i + 1); })
+            .catch(() => { clearTimeout(t); check(i + 1); });
+    })(0);
 
-    // one mirror every 1.5 s; first to answer wins and the rest are cancelled
-    function race(homes) {
-        return new Promise((resolve, reject) => {
-            let left = homes.length, won = false;
-            const aborts = [];
-            homes.forEach((home, i) => setTimeout(() => {
-                if (won) return;
-                const ctl = new AbortController();
-                aborts.push(ctl);
-                const timer = setTimeout(() => ctl.abort(), 6000);
-                fetch(home + "index.svg", { cache: "no-store", signal: ctl.signal })
-                    .then(r => {
-                        if (!r.ok) throw new Error("HTTP " + r.status);
-                        if (won) return;
-                        won = true;
-                        aborts.forEach(a => a !== ctl && a.abort());
-                        resolve(home);
-                    })
-                    .catch(err => {
-                        console.warn("[paroxysm] server did not answer:", home, err.message);
-                        if (--left === 0 && !won) reject(new Error("no server answered"));
-                    })
-                    .finally(() => clearTimeout(timer));
-            }, i * 1500));
-        });
-    }
-
-    async function start() {
-        show("Finding a server…");
-        let home, saved = null, offline = false;
-        try { saved = localStorage.getItem(SAVED); } catch {}
-        try {
-            // each server keeps its own settings so last one used goes first
-            home = await race(HOMES.includes(saved) ? [saved, ...HOMES.filter(h => h !== saved)] : HOMES);
-            try { localStorage.setItem(SAVED, home); } catch {}
-        } catch {
-            // installed copy can still open from its worker's cache when the server is blocked
-            if (!HOMES.includes(saved)) return fail(unreachable);
-            home = saved;
-            offline = true;
-        }
-        const img = $("logo");
-        img.onload = () => img.classList.add("on");
-        img.src = home + "assets/paroxysm/paroxysm_darkmode_logo.png";
-        // framed page may only leave through a click so fallback opens a new tab
-        const direct = () => framed ? window.open(home + "index.svg?ld=0", "_blank") : location.replace(home + "index.svg?ld=0");
-        const label = framed ? "Open paroxysm in a new tab" : "Open paroxysm directly";
-        if (!navigator.serviceWorker) return framed ? fail("This browser can't run paroxysm here.", label, direct) : direct();
-        show("Connecting…");
-        const frame = document.createElement("iframe");
-        frame.className = "app";
-        frame.allow = ALLOW;
-        frame.src = home + "index.svg";
-        let heard = false;
-        setTimeout(() => {
-            if (heard) return;
-            if (offline) return fail(unreachable);
-            show("This is taking longer than usual.");
-            button(label, direct);
-        }, offline ? 10000 : 20000);
-        addEventListener("message", e => {
-            const d = e.data;
-            if (e.source !== frame.contentWindow || typeof d?.ld !== "string") return;
-            heard = true;
-            if (d.ld === "status") show(String(d.text));
-            else if (d.ld === "progress") { bar(d.done / d.total); show(`Downloading paroxysm… ${d.done} of ${d.total}`); }
-            else if (d.ld === "error") fail(String(d.text));
-            else if (d.ld === "nosw" && framed) fail("paroxysm can't start its service worker inside this page.", label, direct);
-            else if (d.ld === "nosw") { show("Opening paroxysm directly…"); direct(); }
-            else if (d.ld === "ready") { frame.classList.add("on"); $("load").classList.add("gone"); }
-            else if (d.ld === "title" && typeof d.title === "string") remember("title", document.title = d.title.slice(0, 200) || "paroxysm");
-            else if (d.ld === "icon" && /^(https?:|data:image\/)/.test(d.href)) { setIcon(d.href); remember("icon", d.href); }
-        });
-        $("vw").append(frame);
-    }
-
-    // reveal the proxy over the decoy and start loading, once
-    let revealed = false;
-    function reveal() {
-        if (revealed) return;
-        revealed = true;
-        clearTimeout(enterTimer);
-        document.title = look.title || "Home - Classroom";
-        if (!framed) setIcon(look.icon || "https://ssl.gstatic.com/classroom/favicon.png");
-        $("vw").classList.add("on");
-        start();
-    }
-
-    // enter automatically after a moment; the ping can cancel it to keep everyone on the decoy
-    let enterTimer = setTimeout(reveal, ENTER_DELAY);
-    (async () => {
-        try {
-            const r = await fetch(HOLD, { cache: "no-store" });
-            if (r.ok && (await r.json())?.h && !revealed) clearTimeout(enterTimer);
-        } catch {}
-    })();
+    // cookie-consent dressing (does not gate entry)
+    const g = () => { try { localStorage.setItem("cookie-consent", "1"); } catch {} document.documentElement.setAttribute("data-cc", "done"); };
+    try { if (localStorage.getItem("cookie-consent") !== "1") document.documentElement.setAttribute("data-cc", "show"); } catch { document.documentElement.setAttribute("data-cc", "show"); }
+    const a = document.getElementById("cc-accept"), c = document.getElementById("cc-custom");
+    a && a.addEventListener("click", g);
+    c && c.addEventListener("click", g);
 })();
 </script>
 </body>
