@@ -5,9 +5,6 @@
     "build": "node build.mjs",
     "deploy": "npm run build && npx wrangler pages deploy public --branch main --commit-dirty=true"
   },
-  "dependencies": {
-    "abhi": "github:x8rr/abhi#005f1e8fd9ac790d8b04e9a941d66275eebeb3ca"
-  },
   "devDependencies": {
     "javascript-obfuscator": "5.12.0"
   }

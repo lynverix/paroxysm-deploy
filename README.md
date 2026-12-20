@@ -38,18 +38,17 @@ Render builds straight from this repo using `render.yaml` and makes a free stati
 4. Set the build command to `exit 0` and the build output directory to `/`.
 5. Click **Save and Deploy**. Your site will be at `something.pages.dev`.
 
-## Cloudflare Pages with bot protection
+## Cloudflare Pages with a decoy page
 
-This puts [abhi](https://github.com/x8rr/abhi) in front of your link. Web filters, crawlers and scripts that visit it only get a blank "checking" page, so there's nothing for them to read and sort into a "proxy" category. Real visitors wait about half a second the first time and then aren't checked again for 6 hours. It's set up from your computer instead of Cloudflare's website.
+This build serves a plain decoy site ("StudyDesk", a study-notes page) with the launcher's code obfuscated, so a filter or crawler that reads the page only sees a harmless study site. Real visitors press **Ctrl+Shift+Y** to open paroxysm over the decoy. It also builds `single.svg`, an about:blank version that moves paroxysm into a tab with no address of its own and sends the original tab to Google Classroom. The decoy-and-cloak idea follows [zaka13alt](https://github.com/zaka13alt)'s approach; there's no proof-of-work, so nothing here trips ad blockers or anti-miner filters.
 
 1. Install [Node](https://nodejs.org) 20 or newer, then in a terminal run `npx wrangler login` and sign in to Cloudflare.
-2. In your copy of this repo, go into `cloudflare-abhi` and run `npm install --allow-git=root` (abhi is installed straight from GitHub, pinned to one version, and newer npm versions ask for that flag).
-3. Pick a project name and put it in `name` in `cloudflare-abhi/wrangler.toml`. Then run `npx wrangler pages project create <your name> --production-branch main`.
-4. Run `npx wrangler pages secret put ABHI_SECRET --project-name <your name>` and paste any random text of 16 characters or more. Don't share it.
-5. Run `npm run deploy`. Your site will be at `<your name>.pages.dev`.
-6. For your own domain: in the Cloudflare dashboard open **Workers & Pages**, click your project, then **Custom domains** > **Set up a custom domain**. The domain has to be on Cloudflare first.
+2. Put a project name in `name` in `cloudflare/wrangler.toml`, then run `npx wrangler pages project create <your name> --production-branch main`.
+3. In your copy of this repo, go into `cloudflare` and run `npm install`.
+4. Run `npm run deploy`. Your site will be at `<your name>.pages.dev` (the decoy at `/`, the about:blank version at `/single.svg`).
+5. For your own domain: in the Cloudflare dashboard open **Workers & Pages**, click your project, then **Custom domains** > **Set up a custom domain**. The domain has to be on Cloudflare first.
 
-When the launcher changes, update this repo and run `npm run deploy` again. A headless or automated browser gets blocked here, so test it in your normal browser.
+When the launcher changes, update this repo and run `npm run deploy` again.
 
 ## Anywhere else
 
