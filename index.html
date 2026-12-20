@@ -137,11 +137,12 @@
 </div>
 
 <script>
-// paroxysm decoy launcher: shows a plain notes site, reveals the proxy on a hotkey, then finds a jsdelivr server and embeds its index.svg
+// paroxysm decoy launcher: shows a plain notes site, then (like zaka) slides the proxy in over it
+// automatically; anything that doesn't run js just keeps seeing the notes site
 (() => {
-    // how to reveal paroxysm. ctrl+j can't be used (chrome keeps it for downloads and a page can't block it)
-    const HOTKEY = { ctrl: true, shift: true, alt: false, code: "KeyY" }; // ctrl+shift+y
-    const WORD = ""; // optional: a secret word to type, e.g. "notes". leave "" to use only the hotkey
+    // real browsers enter after this delay; a ping returning {"h":1} holds everyone on the decoy (safe mode)
+    const ENTER_DELAY = 1600;
+    const HOLD = "ping.json";
 
     const HOMES = [
         "https://cdn.jsdelivr.net/gh/lynverix/paroxysm@main/",
@@ -259,23 +260,21 @@
     function reveal() {
         if (revealed) return;
         revealed = true;
+        clearTimeout(enterTimer);
         document.title = look.title || "Home - Classroom";
         if (!framed) setIcon(look.icon || "https://ssl.gstatic.com/classroom/favicon.png");
         $("vw").classList.add("on");
         start();
     }
 
-    let typed = "";
-    addEventListener("keydown", e => {
-        if (e.code === HOTKEY.code && e.ctrlKey === HOTKEY.ctrl && e.shiftKey === HOTKEY.shift && e.altKey === HOTKEY.alt) {
-            e.preventDefault();
-            return reveal();
-        }
-        if (WORD && e.key && e.key.length === 1) {
-            typed = (typed + e.key).slice(-WORD.length);
-            if (typed.toLowerCase() === WORD.toLowerCase()) reveal();
-        }
-    });
+    // enter automatically after a moment; the ping can cancel it to keep everyone on the decoy
+    let enterTimer = setTimeout(reveal, ENTER_DELAY);
+    (async () => {
+        try {
+            const r = await fetch(HOLD, { cache: "no-store" });
+            if (r.ok && (await r.json())?.h && !revealed) clearTimeout(enterTimer);
+        } catch {}
+    })();
 })();
 </script>
 </body>
