@@ -32,8 +32,9 @@ export async function onRequest({ request, next, env }) {
     const org = String(cf.asOrganization || "");
     const datacenter = DC_ASNS.has(asn) || DC_ORG.test(org);
     if (!datacenter) return next();
-    // hide everything behind the decoy for datacenter / bot ips
-    const res = await env.ASSETS.fetch(new URL("/decoy.html", request.url));
+    // hide everything behind the decoy for datacenter / bot ips. use the clean url (/decoy, not
+    // /decoy.html) because pages 308-redirects the .html form, which would hand back an empty body.
+    const res = await env.ASSETS.fetch(new URL("/decoy", request.url));
     return new Response(res.body, {
         status: 200,
         headers: {
